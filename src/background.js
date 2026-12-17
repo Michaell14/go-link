@@ -271,8 +271,8 @@ function openQuickAdd(url, tab) {
 }
 
 const menus = browserAPI.menus || browserAPI.contextMenus;
-const MENU_PAGE = "go-link-add-page";
-const MENU_LINK = "go-link-add-link";
+const MENU_PAGE = "shortlinks-add-page";
+const MENU_LINK = "shortlinks-add-link";
 
 function createMenus() {
   if (!menus) return;
@@ -283,13 +283,13 @@ function createMenus() {
     if (isFirefox) pageContexts.push("tab");
     menus.create({
       id: MENU_PAGE,
-      title: "Create go link for this page",
+      title: "Create shortlink for this page",
       contexts: pageContexts,
       documentUrlPatterns: ["http://*/*", "https://*/*", "file:///*"],
     });
     menus.create({
       id: MENU_LINK,
-      title: "Create go link for this link",
+      title: "Create shortlink for this link",
       contexts: ["link"],
       targetUrlPatterns: ["http://*/*", "https://*/*"],
     });

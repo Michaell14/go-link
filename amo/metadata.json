@@ -1,0 +1,19 @@
+{
+  "slug": "shortlinks",
+  "categories": [
+    "search-tools",
+    "bookmarks"
+  ],
+  "summary": {
+    "en-US": "Type go yt or go/yt in the address bar to jump to any site. Your own go links, stored only on your device: free, no ads, no account, no tracking."
+  },
+  "description": {
+    "en-US": "Shortlinks gives you personal go links. Save a short name for any URL, then type it in the address bar to get there instantly.\n\n<b>How it works</b>\n• Type <code>go</code>, a space, and a shortcut name: <code>go yt</code>, <code>go classes</code>, <code>go mail</code>\n• Or type <code>go/yt</code> with a slash (one-time setup in the Help section)\n• Anything after the name is added to the link: with <code>gh</code> → github.com, <code>go/gh/mozilla</code> opens github.com/mozilla\n• Autocomplete shows matching shortcuts as you type\n\n<b>Adding shortcuts</b>\n• Right-click a page, tab or link and choose \"Create shortlink\"\n• Press Alt+Shift+G on any page\n• Or click the toolbar icon\nThe URL is filled in and a name is suggested for you.\n\n<b>Private by design</b>\nEverything is stored locally in your browser. No account, no server, no analytics, no ads. Import and export your shortcuts as JSON at any time.\n\nOpen source (MIT): https://github.com/Michaell14/go-link\nBased on GoGo by Axel Thauvin."
+  },
+  "is_experimental": false,
+  "requires_payment": false,
+  "version": {
+    "license": "MIT",
+    "approval_notes": "No build step: the submitted files are the unminified source from https://github.com/Michaell14/go-link (src/).\n\nTo test: open the toolbar icon or settings page, create a shortcut (e.g. yt -> https://youtube.com), then type 'go yt' in the address bar and press Enter.\n\nPermissions: tabs (read the active tab URL for quick add and to decide whether to reuse the tab), storage (shortcuts are stored locally), contextMenus (\"Create shortlink\" menu), webRequest/webRequestBlocking with host permission *://go/* only (redirects http://go/<name> to the saved URL when the user types go/<name>). No data is sent anywhere."
+  }
+}

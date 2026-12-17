@@ -4,7 +4,7 @@ on:
   push:
     branches:
       - main
-      - "release/v*" # pushing release/v1.2.0 publishes a signed v1.2.0
+      - "release/v*" # pushing release/v1.4.0 submits v1.4.0 to addons.mozilla.org
     tags:
       - "v*"
   pull_request:
@@ -12,7 +12,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Version to sign and release, e.g. 1.2.0 (leave empty to only build)"
+        description: "Version to submit and release, e.g. 1.4.0 (leave empty to only build)"
         required: false
 
 permissions:
@@ -34,15 +34,12 @@ jobs:
       - name: Build extensions
         run: node build.js all
 
-      - name: Lint Firefox extension
-        run: npx --yes web-ext@8 lint --self-hosted --source-dir dist-firefox
-
       - name: Determine release version
         id: release
         env:
           INPUT_VERSION: ${{ github.event.inputs.version }}
         run: |
-          # A release runs for: tag v1.2.0, branch release/v1.2.0, or a manual
+          # A release runs for: tag v1.4.0, branch release/v1.4.0, or a manual
           # run with a version. Anything else only builds and lints.
           case "$GITHUB_REF" in
             refs/tags/v*) VERSION=${GITHUB_REF#refs/tags/v} ;;
@@ -50,7 +47,7 @@ jobs:
             *) VERSION=${INPUT_VERSION#v} ;;
           esac
           if [ -n "$VERSION" ] && ! [[ "$VERSION" =~ ^[0-9]+(\.[0-9]+){0,3}$ ]]; then
-            echo "::error::Invalid version '$VERSION' (expected e.g. 1.2.0)"
+            echo "::error::Invalid version '$VERSION' (expected e.g. 1.4.0)"
             exit 1
           fi
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
@@ -61,28 +58,18 @@ jobs:
           VERSION: ${{ steps.release.outputs.version }}
         run: |
           echo "Updating manifests to version $VERSION"
-          # Update version in both manifests
           sed -i "s/\"version\": \"[^\"]*\"/\"version\": \"$VERSION\"/" dist-chrome/manifest.json
           sed -i "s/\"version\": \"[^\"]*\"/\"version\": \"$VERSION\"/" dist-firefox/manifest.json
 
-      - name: Create Chrome zip
+      - name: Lint Firefox extension
+        run: npx --yes web-ext@8 lint --source-dir dist-firefox
+
+      - name: Create packages
         run: |
-          cd dist-chrome
-          zip -r ../go-link-chrome.zip .
-          cd ..
+          (cd dist-chrome && zip -r -X ../shortlinks-chrome.zip .)
+          (cd dist-firefox && zip -r -X ../shortlinks-firefox.zip .)
 
-      - name: Create Firefox zip
-        run: |
-          cd dist-firefox
-          # An XPI is just a ZIP with an .xpi extension
-          zip -r -X ../go-link-firefox.xpi .
-          cd ..
-
-      - name: Install web-ext
-        if: steps.release.outputs.version != ''
-        run: npm install --global web-ext@8
-
-      - name: Sign Firefox extension on AMO
+      - name: Submit to addons.mozilla.org
         if: steps.release.outputs.version != ''
         env:
           WEB_EXT_API_KEY: ${{ secrets.AMO_JWT_ISSUER }}
@@ -92,42 +79,24 @@ jobs:
             echo "::error::Add the AMO_JWT_ISSUER and AMO_JWT_SECRET repository secrets (Settings > Secrets and variables > Actions)."
             exit 1
           fi
-          web-ext sign \
+          # Listed versions go through Mozilla's review and are published on
+          # the add-on's page when approved, so don't wait for a signed file.
+          npx --yes web-ext@8 sign \
             --source-dir=dist-firefox \
             --artifacts-dir=signed \
-            --api-key=$WEB_EXT_API_KEY \
-            --api-secret=$WEB_EXT_API_SECRET \
-            --channel=unlisted
+            --api-key="$WEB_EXT_API_KEY" \
+            --api-secret="$WEB_EXT_API_SECRET" \
+            --channel=listed \
+            --amo-metadata=amo/metadata.json \
+            --approval-timeout=0
 
-      - name: Move signed extension
-        if: steps.release.outputs.version != ''
-        run: |
-          shopt -s nullglob
-          files=(signed/*.xpi)
-          if [ ${#files[@]} -ne 1 ]; then
-            echo "::error::Expected one signed .xpi in signed/, found ${#files[@]}"
-            exit 1
-          fi
-          mv "${files[0]}" go-link-firefox.xpi
-
-      - name: Upload Chrome extension
+      - name: Upload build artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: chrome-extension
-          path: go-link-chrome.zip
-
-      - name: Upload Firefox extension (unsigned)
-        uses: actions/upload-artifact@v4
-        with:
-          name: firefox-extension-unsigned
-          path: go-link-firefox.xpi
-
-      - name: Upload signed Firefox extension
-        if: steps.release.outputs.version != ''
-        uses: actions/upload-artifact@v4
-        with:
-          name: firefox-extension-signed
-          path: go-link-firefox.xpi
+          name: extensions
+          path: |
+            shortlinks-chrome.zip
+            shortlinks-firefox.zip
 
       - name: Create Release
         if: steps.release.outputs.version != ''
@@ -136,44 +105,20 @@ jobs:
           tag_name: v${{ steps.release.outputs.version }}
           target_commitish: ${{ github.sha }}
           files: |
-            go-link-chrome.zip
-            go-link-firefox.xpi
+            shortlinks-chrome.zip
+            shortlinks-firefox.zip
           body: |
-            ## 📦 Installation Instructions
+            ## Install
 
-            ### Chrome/Edge/Brave
-            1. Download `go-link-chrome.zip`
-            2. Extract the ZIP file
-            3. Open `chrome://extensions/` (or `edge://extensions/`)
-            4. Enable **Developer mode**
-            5. Click **Load unpacked**
-            6. Select the extracted folder
+            ### Firefox / Zen
+            Install from [Firefox Add-ons](https://github.com/${{ github.repository }}#install). New versions appear there once Mozilla's review approves them, and installed copies update automatically.
 
-            ### Firefox
-            1. Download `go-link-firefox.xpi`
-            2. Simply **drag and drop** the file into Firefox
-            3. Confirm the installation prompt
+            `shortlinks-firefox.zip` is the unsigned build of this version, for loading temporarily via `about:debugging`.
 
-            This Firefox extension is **officially signed** by Mozilla and can be installed directly without any configuration changes!
-
-            ---
+            ### Chrome / Edge / Brave
+            1. Download and extract `shortlinks-chrome.zip`
+            2. Open `chrome://extensions/` and enable **Developer mode**
+            3. Click **Load unpacked** and select the extracted folder
           generate_release_notes: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Publish update manifest
-        # Lets installed copies auto-update. Commits updates.json to main;
-        # pushes made with GITHUB_TOKEN don't start another workflow run.
-        if: steps.release.outputs.version != ''
-        env:
-          VERSION: ${{ steps.release.outputs.version }}
-        run: |
-          cp go-link-firefox.xpi "$RUNNER_TEMP/signed.xpi"
-          git fetch --depth=1 origin main
-          git checkout -B update-manifest origin/main
-          node scripts/update-updates-json.js "$VERSION" "$RUNNER_TEMP/signed.xpi" "$GITHUB_REPOSITORY"
-          git config user.name "github-actions[bot]"
-          git config user.email "41898729+github-actions[bot]@users.noreply.github.com"
-          git add updates.json
-          git commit -m "Publish v$VERSION in updates.json" || exit 0
-          git push origin HEAD:main

@@ -1,8 +1,8 @@
 <div align="center">
 
-# Go Link
+# Shortlinks
 
-![Go Link icon](src/icons/favicon-128x128.png)
+![Shortlinks icon](src/icons/favicon-128x128.png)
 
 **Local go/ links for your browser: free, ad-free, no account, nothing leaves your machine.**
 
@@ -25,8 +25,7 @@ go gmail     → https://mail.google.com
 - **Local only:** shortcuts live in your browser's local storage. No sign-in, no server, no tracking.
 - **Fast:** shortcuts are cached in memory and the extension warms up as soon as you type `go `.
 - **Autocomplete:** matching shortcuts show up as you type; exact and prefix matches come first.
-- **Quick add:** right-click a page, tab or link and choose **Create go link**, or press **Alt+Shift+G**. The form opens with the URL filled in and a suggested name selected.
-- **Auto-updates (Firefox / Zen):** signed releases update themselves.
+- **Quick add:** right-click a page, tab or link and choose **Create shortlink**, or press **Alt+Shift+G**. The form opens with the URL filled in and a suggested name selected.
 - **Import / export:** back up or move your shortcuts as JSON from the settings page.
 - **Works in Firefox-based browsers** (Firefox, Zen, …) and Chromium browsers (Chrome, Edge, Brave).
 
@@ -44,27 +43,13 @@ One-time setup: open `about:config` and create the boolean setting `browser.fixu
 
 ### Firefox / Zen
 
-**Temporary (until the browser restarts):**
+Install from **[Firefox Add-ons](https://addons.mozilla.org/firefox/addon/shortlinks/)**. Updates install automatically.
+
+To try a development build instead (until the browser restarts):
 
 1. Run `node build.js firefox`
 2. Open `about:debugging#/runtime/this-firefox`
 3. Click **Load Temporary Add-on** and pick `dist-firefox/manifest.json`
-
-**Permanent (signed by Mozilla):**
-
-1. Sign in at [addons.mozilla.org](https://addons.mozilla.org) and open [API keys](https://addons.mozilla.org/developers/addon/api/key/). Generate credentials.
-2. In this GitHub repo, go to **Settings → Secrets and variables → Actions** and add two repository secrets:
-   - `AMO_JWT_ISSUER` = the JWT issuer
-   - `AMO_JWT_SECRET` = the JWT secret
-3. Start a release, in either of these ways:
-   - On GitHub, open **Actions → Build Extensions → Run workflow** and enter a version such as `1.2.0`.
-   - Or push a branch named `release/v1.2.0` (pushing a tag `v1.2.0` works too).
-4. The GitHub Action signs the add-on as **unlisted** (only people with the file can install it; it isn't listed on the add-ons site) and attaches `go-link-firefox.xpi` to the release.
-5. Download that file from the [latest release](https://github.com/Michaell14/go-link/releases/latest) and drag it into Firefox or Zen.
-
-Installed copies (v1.2.0 and later) update themselves: each release adds an entry to `updates.json`, which Firefox checks about once a day. To update right away, open `about:addons`, click the gear icon and choose **Check for Updates**.
-
-Each release needs a higher version number than the last signed one (`v1.1.1`, `v1.2.0`, …). The release version is set automatically, so you don't need to edit the manifests.
 
 ### Chrome / Edge / Brave
 
@@ -88,9 +73,22 @@ The extension's address-bar logic lives in `src/background.js`. The settings and
 
 ---
 
+## Releasing
+
+Releases are submitted to addons.mozilla.org by the GitHub Action, using the `AMO_JWT_ISSUER` and `AMO_JWT_SECRET` repository secrets ([API keys](https://addons.mozilla.org/developers/addon/api/key/)).
+
+1. Start a release with a version higher than the last one:
+   - On GitHub, open **Actions → Build Extensions → Run workflow** and enter a version such as `1.4.0`, or
+   - push a branch named `release/v1.4.0`.
+2. The Action submits that version for Mozilla's review and creates a GitHub release with the unsigned builds. Once approved, it appears on the add-on page and installed copies update.
+
+The store listing text (summary, description, categories, reviewer notes) lives in `amo/metadata.json` and is sent with each release, so edit it there. Screenshots for the listing are in `amo/screenshots/` and are uploaded by hand in the [Developer Hub](https://addons.mozilla.org/developers/addons).
+
+---
+
 ## Credits
 
-Go Link is a fork of [GoGo](https://github.com/Axthauvin/gogo) by [@axthauvin](https://github.com/Axthauvin), used under the MIT License. Changes in this fork include faster shortcut lookups, keeping URL capitalization intact, opening links without `https://` correctly, and fewer browser permissions.
+Shortlinks is a fork of [GoGo](https://github.com/Axthauvin/gogo) by [@axthauvin](https://github.com/Axthauvin), used under the MIT License. Changes in this fork include faster shortcut lookups, keeping URL capitalization intact, opening links without `https://` correctly, and fewer browser permissions.
 
 ## License
 

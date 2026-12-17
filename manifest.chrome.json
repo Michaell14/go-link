@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "Go Link – Local go/ Shortcuts",
+  "name": "Shortlinks – Local go/ Links",
   "author": "Michaell14",
-  "version": "1.1.0",
+  "version": "1.3.0",
   "homepage_url": "https://github.com/Michaell14/go-link",
   "description": "Create custom shortcuts for your favorite sites. Jump anywhere instantly, with all data stored locally.",
   "permissions": ["tabs", "storage", "contextMenus"],
@@ -11,7 +11,7 @@
   },
   "action": {
     "default_popup": "src/popup.html",
-    "default_title": "Go Link",
+    "default_title": "Shortlinks",
     "default_icon": {
       "16": "src/icons/favicon-16x16.png",
       "48": "src/icons/favicon-48x48.png",
