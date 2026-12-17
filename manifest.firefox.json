@@ -5,7 +5,7 @@
   "version": "1.1.0",
   "homepage_url": "https://github.com/Michaell14/go-link",
   "description": "Create custom shortcuts for your favorite sites. Jump anywhere instantly, with all data stored locally.",
-  "permissions": ["tabs", "storage"],
+  "permissions": ["tabs", "storage", "webRequest", "webRequestBlocking", "*://go/*"],
   "background": {
     "scripts": ["src/background.js"],
     "persistent": false

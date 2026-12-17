@@ -197,6 +197,58 @@ browserAPI.omnibox.onInputEntered.addListener(async (text, disposition) => {
   }
 });
 
+// ---------------------------------------------------------------------------
+// go/ links: typing "go/youtube" in the address bar makes the browser request
+// http://go/youtube. Catch that request before it hits the network and
+// redirect it to the saved URL. Extra path segments are appended, so with
+// "gh" → https://github.com, "go/gh/mozilla" opens https://github.com/mozilla.
+//
+// Firefox only (MV2 blocking webRequest). Firefox needs
+// browser.fixup.domainwhitelist.go = true in about:config so it treats
+// "go/..." as an address instead of a search.
+// ---------------------------------------------------------------------------
+function resolveGoUrl(requestUrl) {
+  const { pathname, search, hash } = new URL(requestUrl);
+  const [rawAlias = "", ...rest] = pathname.replace(/^\/+/, "").split("/");
+  const alias = decodeURIComponent(rawAlias).toLowerCase();
+  if (!alias) return { alias: "", url: null };
+
+  const base = shortcutMap.get(alias);
+  if (base === undefined) return { alias, url: null };
+
+  let url = toNavigableUrl(base);
+  const extra = rest.join("/");
+  if (extra) url = url.replace(/\/+$/, "") + "/" + extra;
+  if (search) url += (url.includes("?") ? "&" : "?") + search.slice(1);
+  if (hash) url += hash;
+  return { alias, url };
+}
+
+if (browserAPI.webRequest && browserAPI.webRequest.onBeforeRequest) {
+  browserAPI.webRequest.onBeforeRequest.addListener(
+    async (details) => {
+      await loadCache();
+      const { alias, url } = resolveGoUrl(details.url);
+      if (url) return { redirectUrl: url };
+
+      // Unknown alias (or bare "go/"): open the settings page instead.
+      // Extension pages can't be a redirect target without exposing them
+      // to websites, so navigate the tab and cancel this request.
+      const settings = browserAPI.runtime.getURL(
+        alias
+          ? `src/settings.html?create=${encodeURIComponent(alias)}`
+          : "src/settings.html"
+      );
+      if (details.tabId >= 0) {
+        browserAPI.tabs.update(details.tabId, { url: settings });
+      }
+      return { cancel: true };
+    },
+    { urls: ["*://go/*"], types: ["main_frame"] },
+    ["blocking"]
+  );
+}
+
 browserAPI.runtime.onInstalled.addListener((details) => {
   if (details.reason === "install") {
     // Open the onboarding page in a new tab

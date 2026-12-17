@@ -30,6 +30,12 @@ go gmail     → https://mail.google.com
 
 Tip: **Alt+Enter** opens the shortcut in a new tab.
 
+### go/ links (Firefox and Zen)
+
+You can also type **`go/youtube`** with a slash. Anything after the shortcut name is added to the URL, so with `gh` → `https://github.com`, typing `go/gh/mozilla` opens `https://github.com/mozilla`.
+
+One-time setup: open `about:config` and create the boolean setting `browser.fixup.domainwhitelist.go` set to `true`. Without it, Firefox treats `go/...` as a search instead of an address. Firefox also offers to set it if you type `go` and choose "Did you mean to go to http://go/?".
+
 ---
 
 ## Install
