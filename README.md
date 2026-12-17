@@ -48,7 +48,21 @@ One-time setup: open `about:config` and create the boolean setting `browser.fixu
 2. Open `about:debugging#/runtime/this-firefox`
 3. Click **Load Temporary Add-on** and pick `dist-firefox/manifest.json`
 
-**Permanent:** the `.xpi` must be signed by Mozilla. Tagging a release (`v*`) runs the GitHub Action, which signs it as an unlisted add-on if the `AMO_JWT_ISSUER` and `AMO_JWT_SECRET` repository secrets are set (get them from [addons.mozilla.org API keys](https://addons.mozilla.org/developers/addon/api/key/)). Then drag the signed `go-link-firefox.xpi` from the release into the browser.
+**Permanent (signed by Mozilla):**
+
+1. Sign in at [addons.mozilla.org](https://addons.mozilla.org) and open [API keys](https://addons.mozilla.org/developers/addon/api/key/). Generate credentials.
+2. In this GitHub repo, go to **Settings → Secrets and variables → Actions** and add two repository secrets:
+   - `AMO_JWT_ISSUER` = the JWT issuer
+   - `AMO_JWT_SECRET` = the JWT secret
+3. Tag a release with a new version number and push it:
+   ```bash
+   git tag v1.1.0
+   git push origin v1.1.0
+   ```
+4. The GitHub Action signs the add-on as **unlisted** (only people with the file can install it; it isn't listed on the add-ons site) and attaches `go-link-firefox.xpi` to the release.
+5. Download that file from the [latest release](https://github.com/Michaell14/go-link/releases/latest) and drag it into Firefox or Zen.
+
+Each release needs a higher version number than the last signed one (`v1.1.1`, `v1.2.0`, …). The tag sets the version, so you don't need to edit the manifests.
 
 ### Chrome / Edge / Brave
 

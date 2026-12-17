@@ -9,6 +9,9 @@ on:
     branches: [main]
   workflow_dispatch:
 
+permissions:
+  contents: write # needed to create GitHub Releases
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -24,6 +27,9 @@ jobs:
 
       - name: Build extensions
         run: node build.js all
+
+      - name: Lint Firefox extension
+        run: npx --yes web-ext@8 lint --source-dir dist-firefox
 
       - name: Update manifest versions
         if: startsWith(github.ref, 'refs/tags/')
@@ -50,7 +56,7 @@ jobs:
 
       - name: Install web-ext
         if: startsWith(github.ref, 'refs/tags/')
-        run: npm install --global web-ext
+        run: npm install --global web-ext@8
 
       - name: Sign Firefox extension on AMO
         if: startsWith(github.ref, 'refs/tags/')
@@ -58,6 +64,10 @@ jobs:
           WEB_EXT_API_KEY: ${{ secrets.AMO_JWT_ISSUER }}
           WEB_EXT_API_SECRET: ${{ secrets.AMO_JWT_SECRET }}
         run: |
+          if [ -z "$WEB_EXT_API_KEY" ] || [ -z "$WEB_EXT_API_SECRET" ]; then
+            echo "::error::Add the AMO_JWT_ISSUER and AMO_JWT_SECRET repository secrets (Settings > Secrets and variables > Actions)."
+            exit 1
+          fi
           web-ext sign \
             --source-dir=dist-firefox \
             --artifacts-dir=signed \
@@ -68,9 +78,13 @@ jobs:
       - name: Move signed extension
         if: startsWith(github.ref, 'refs/tags/')
         run: |
-          if [ -f signed/*.xpi ]; then
-            mv signed/*.xpi go-link-firefox.xpi
+          shopt -s nullglob
+          files=(signed/*.xpi)
+          if [ ${#files[@]} -ne 1 ]; then
+            echo "::error::Expected one signed .xpi in signed/, found ${#files[@]}"
+            exit 1
           fi
+          mv "${files[0]}" go-link-firefox.xpi
 
       - name: Upload Chrome extension
         uses: actions/upload-artifact@v4
@@ -93,7 +107,7 @@ jobs:
 
       - name: Create Release
         if: startsWith(github.ref, 'refs/tags/')
-        uses: softprops/action-gh-release@v1
+        uses: softprops/action-gh-release@v2
         with:
           files: |
             go-link-chrome.zip
