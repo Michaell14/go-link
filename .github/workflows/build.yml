@@ -2,12 +2,18 @@ name: Build Extensions
 
 on:
   push:
-    branches: [main]
+    branches:
+      - main
+      - "release/v*" # pushing release/v1.2.0 publishes a signed v1.2.0
     tags:
       - "v*"
   pull_request:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to sign and release, e.g. 1.2.0 (leave empty to only build)"
+        required: false
 
 permissions:
   contents: write # needed to create GitHub Releases
@@ -31,11 +37,29 @@ jobs:
       - name: Lint Firefox extension
         run: npx --yes web-ext@8 lint --source-dir dist-firefox
 
-      - name: Update manifest versions
-        if: startsWith(github.ref, 'refs/tags/')
+      - name: Determine release version
+        id: release
+        env:
+          INPUT_VERSION: ${{ github.event.inputs.version }}
         run: |
-          # Extract version from tag (e.g., v2.1.0 -> 2.1.0)
-          VERSION=${GITHUB_REF#refs/tags/v}
+          # A release runs for: tag v1.2.0, branch release/v1.2.0, or a manual
+          # run with a version. Anything else only builds and lints.
+          case "$GITHUB_REF" in
+            refs/tags/v*) VERSION=${GITHUB_REF#refs/tags/v} ;;
+            refs/heads/release/v*) VERSION=${GITHUB_REF#refs/heads/release/v} ;;
+            *) VERSION=${INPUT_VERSION#v} ;;
+          esac
+          if [ -n "$VERSION" ] && ! [[ "$VERSION" =~ ^[0-9]+(\.[0-9]+){0,3}$ ]]; then
+            echo "::error::Invalid version '$VERSION' (expected e.g. 1.2.0)"
+            exit 1
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Update manifest versions
+        if: steps.release.outputs.version != ''
+        env:
+          VERSION: ${{ steps.release.outputs.version }}
+        run: |
           echo "Updating manifests to version $VERSION"
           # Update version in both manifests
           sed -i "s/\"version\": \"[^\"]*\"/\"version\": \"$VERSION\"/" dist-chrome/manifest.json
@@ -55,11 +79,11 @@ jobs:
           cd ..
 
       - name: Install web-ext
-        if: startsWith(github.ref, 'refs/tags/')
+        if: steps.release.outputs.version != ''
         run: npm install --global web-ext@8
 
       - name: Sign Firefox extension on AMO
-        if: startsWith(github.ref, 'refs/tags/')
+        if: steps.release.outputs.version != ''
         env:
           WEB_EXT_API_KEY: ${{ secrets.AMO_JWT_ISSUER }}
           WEB_EXT_API_SECRET: ${{ secrets.AMO_JWT_SECRET }}
@@ -76,7 +100,7 @@ jobs:
             --channel=unlisted
 
       - name: Move signed extension
-        if: startsWith(github.ref, 'refs/tags/')
+        if: steps.release.outputs.version != ''
         run: |
           shopt -s nullglob
           files=(signed/*.xpi)
@@ -99,16 +123,18 @@ jobs:
           path: go-link-firefox.xpi
 
       - name: Upload signed Firefox extension
-        if: startsWith(github.ref, 'refs/tags/')
+        if: steps.release.outputs.version != ''
         uses: actions/upload-artifact@v4
         with:
           name: firefox-extension-signed
           path: go-link-firefox.xpi
 
       - name: Create Release
-        if: startsWith(github.ref, 'refs/tags/')
+        if: steps.release.outputs.version != ''
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: v${{ steps.release.outputs.version }}
+          target_commitish: ${{ github.sha }}
           files: |
             go-link-chrome.zip
             go-link-firefox.xpi

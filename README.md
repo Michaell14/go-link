@@ -54,15 +54,13 @@ One-time setup: open `about:config` and create the boolean setting `browser.fixu
 2. In this GitHub repo, go to **Settings → Secrets and variables → Actions** and add two repository secrets:
    - `AMO_JWT_ISSUER` = the JWT issuer
    - `AMO_JWT_SECRET` = the JWT secret
-3. Tag a release with a new version number and push it:
-   ```bash
-   git tag v1.1.0
-   git push origin v1.1.0
-   ```
+3. Start a release, in either of these ways:
+   - On GitHub, open **Actions → Build Extensions → Run workflow** and enter a version such as `1.2.0`.
+   - Or push a branch named `release/v1.2.0` (pushing a tag `v1.2.0` works too).
 4. The GitHub Action signs the add-on as **unlisted** (only people with the file can install it; it isn't listed on the add-ons site) and attaches `go-link-firefox.xpi` to the release.
 5. Download that file from the [latest release](https://github.com/Michaell14/go-link/releases/latest) and drag it into Firefox or Zen.
 
-Each release needs a higher version number than the last signed one (`v1.1.1`, `v1.2.0`, …). The tag sets the version, so you don't need to edit the manifests.
+Each release needs a higher version number than the last signed one (`v1.1.1`, `v1.2.0`, …). The release version is set automatically, so you don't need to edit the manifests.
 
 ### Chrome / Edge / Brave
 
