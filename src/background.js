@@ -1,69 +1,109 @@
-const LOG_KEY = "urlWatcherLog";
-
-const storage =
-  (typeof browser !== "undefined" && browser.storage) || chrome.storage;
-
 const browserAPI = typeof browser !== "undefined" ? browser : chrome;
+const storage = browserAPI.storage;
 
 // Detect Firefox to avoid showing Chrome-specific markup like <match>/<dim>
 const isFirefox = typeof browser !== "undefined";
 
-// webNavigation - more granular navigation events
-browserAPI.webNavigation.onCommitted.addListener(async (details) => {
-  // filter subframes if you want: details.frameId === 0 is the top frame
-  if (details.frameId === 0) {
-    const entry = {
-      when: new Date().toISOString(),
-      type: "webNavigation.onCommitted",
-      url: details.url,
-      tabId: details.tabId,
-      transitionType: details.transitionType,
-    };
+// ---------------------------------------------------------------------------
+// In-memory cache of shortcuts and options.
+//
+// Reading storage.local on every keystroke/Enter adds an async round-trip each
+// time. Instead, keep the data in memory, keyed by alias for O(1) lookups,
+// and keep it in sync through storage.onChanged.
+// ---------------------------------------------------------------------------
+let shortcutList = []; // [{ alias, url }] in stored order (for suggestions)
+let shortcutMap = new Map(); // alias -> url
+let options = {};
+let cacheReady = null; // Promise resolving once the cache is loaded
+
+function setShortcuts(list) {
+  shortcutList = Array.isArray(list) ? list : [];
+  shortcutMap = new Map(shortcutList.map((item) => [item.alias, item.url]));
+}
+
+function loadCache() {
+  if (!cacheReady) {
+    cacheReady = storage.local
+      .get(["aliases", "options"])
+      .then((data) => {
+        setShortcuts(data.aliases);
+        options = data.options || {};
+      })
+      .catch((err) => {
+        cacheReady = null; // allow a retry on the next event
+        throw err;
+      });
   }
+  return cacheReady;
+}
+
+storage.onChanged.addListener((changes, area) => {
+  if (area !== "local") return;
+  if (changes.aliases) setShortcuts(changes.aliases.newValue);
+  if (changes.options) options = changes.options.newValue || {};
+});
+
+// Start loading as soon as the background page wakes up.
+loadCache();
+
+// Make sure URLs open as web pages even if saved without a scheme
+// (e.g. "youtube.com" would otherwise resolve relative to the extension).
+function toNavigableUrl(url) {
+  return /^[a-z][a-z0-9+.-]*:/i.test(url) ? url : "https://" + url;
+}
+
+// ---------------------------------------------------------------------------
+// Omnibox
+// ---------------------------------------------------------------------------
+
+// Fires as soon as the user types "go " — warm the cache before they press
+// Enter, so a suspended background page is ready in time.
+browserAPI.omnibox.onInputStarted.addListener(() => {
+  loadCache();
 });
 
 // omnibox autocomplete - show suggestions as user types
 browserAPI.omnibox.onInputChanged.addListener(async (text, suggest) => {
+  await loadCache();
   const query = (text || "").trim().toLowerCase();
 
-  // Get options to check if autocomplete is enabled
-  const data = await storage.local.get(["aliases", "options"]);
-  const options = data.options || { enableAutocomplete: true };
-
-  // If autocomplete is disabled, don't show suggestions
-  if (options.enableAutocomplete === false) {
+  // Always call suggest(): the browser waits for it before considering the
+  // query complete.
+  if (options.enableAutocomplete === false || !query) {
     browserAPI.omnibox.setDefaultSuggestion({
       description: "Type a shortcut name",
     });
+    suggest([]);
     return;
   }
 
-  const items = (data && data.aliases) || [];
-
-  if (!query) {
-    browserAPI.omnibox.setDefaultSuggestion({
-      description: "Type a shortcut name",
-    });
-    return;
-  }
-
-  if (items.length === 0) {
+  if (shortcutList.length === 0) {
     browserAPI.omnibox.setDefaultSuggestion({
       description: "No shortcuts created yet",
     });
+    suggest([]);
     return;
   }
 
-  // Find matching aliases
-  const matches = items
-    .filter((item) => item.alias.toLowerCase().includes(query))
-    .slice(0, 10); // Limit to 10 suggestions
+  // Exact match first, then prefix matches, then substring matches.
+  const matches = [];
+  const exact = shortcutMap.get(query);
+  if (exact !== undefined) matches.push({ alias: query, url: exact });
+  for (const item of shortcutList) {
+    if (item.alias !== query && item.alias.startsWith(query)) matches.push(item);
+  }
+  for (const item of shortcutList) {
+    if (!item.alias.startsWith(query) && item.alias.includes(query)) {
+      matches.push(item);
+    }
+  }
+  matches.length = Math.min(matches.length, 10);
 
   if (matches.length === 0) {
     browserAPI.omnibox.setDefaultSuggestion({
       description: isFirefox
         ? `Create new shortcut: ${text}`
-        : `Create new shortcut: <match>${text}</match>`,
+        : `Create new shortcut: <match>${escapeXml(text)}</match>`,
     });
     suggest([]);
     return;
@@ -74,75 +114,86 @@ browserAPI.omnibox.onInputChanged.addListener(async (text, suggest) => {
   browserAPI.omnibox.setDefaultSuggestion({
     description: isFirefox
       ? `${firstMatch.alias} → ${firstMatch.url}`
-      : `<match>${firstMatch.alias}</match> → <url>${firstMatch.url}</url>`,
+      : `<match>${escapeXml(firstMatch.alias)}</match> → <url>${escapeXml(
+          firstMatch.url
+        )}</url>`,
   });
 
   // Show remaining matches in dropdown
-  const remainingMatches = matches.slice(1).map((item) => ({
-    content: item.alias,
-    description: isFirefox
-      ? `${item.alias} → ${item.url}`
-      : `<match>${item.alias}</match> → <dim>${item.url}</dim>`,
-  }));
-
-  suggest(remainingMatches);
+  suggest(
+    matches.slice(1).map((item) => ({
+      content: item.alias,
+      description: isFirefox
+        ? `${item.alias} → ${item.url}`
+        : `<match>${escapeXml(item.alias)}</match> → <dim>${escapeXml(
+            item.url
+          )}</dim>`,
+    }))
+  );
 });
+
+// Chrome's omnibox descriptions are XML; unescaped "&" (common in URLs)
+// makes the suggestion fail to render.
+function escapeXml(str) {
+  return String(str)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&apos;");
+}
+
+function isNewTabOrInternalPage(url) {
+  return (
+    url === "" ||
+    url.startsWith("about:") ||
+    url.startsWith("chrome://") ||
+    url.startsWith("moz-extension://") ||
+    url.startsWith("chrome-extension://")
+  );
+}
 
 // omnibox handling: user types "go <something>" in the address bar
 browserAPI.omnibox.onInputEntered.addListener(async (text, disposition) => {
-  const query = (text || "").trim();
+  const query = (text || "").trim().toLowerCase();
   if (!query) return;
 
-  // check stored aliases
-  const data = await storage.local.get(["aliases", "options"]);
-  const items = (data && data.aliases) || [];
-  const options = data.options || { tabBehavior: "newTab" };
+  // Look up the shortcut and the current tab in parallel.
+  const [, tabs] = await Promise.all([
+    loadCache(),
+    browserAPI.tabs.query({ active: true, currentWindow: true }),
+  ]);
 
-  const aliasEntry = items.find(
-    (item) => item.alias === query.trim().toLowerCase()
-  );
+  const shortcutUrl = shortcutMap.get(query);
+  const target =
+    shortcutUrl !== undefined
+      ? toNavigableUrl(shortcutUrl)
+      : browserAPI.runtime.getURL(
+          `src/settings.html?create=${encodeURIComponent(query)}`
+        );
 
-  let target;
-  if (aliasEntry) {
-    // found -> navigate to alias URL
-    target = aliasEntry.url;
-  } else {
-    // not found -> open the creation/settings page for this alias
-    target = `src/settings.html?create=${encodeURIComponent(query)}`;
+  // Alt/Cmd+Enter etc. explicitly ask for a new tab.
+  if (disposition === "newForegroundTab" || disposition === "newBackgroundTab") {
+    browserAPI.tabs.create({
+      url: target,
+      active: disposition === "newForegroundTab",
+    });
+    return;
   }
 
-  // Get current tab
-  const tabs = await browserAPI.tabs.query({
-    active: true,
-    currentWindow: true,
-  });
   const currentTab = tabs[0];
-  const currentUrl = currentTab?.url || "";
+  const currentUrl = (currentTab && currentTab.url) || "";
 
-  // Determine if we should replace or create new tab
-  const isNewTabPage =
-    currentUrl === "" ||
-    currentUrl === "about:newtab" ||
-    currentUrl === "chrome://newtab/" ||
-    currentUrl === "about:blank" ||
-    currentUrl.startsWith("chrome://") ||
-    currentUrl.startsWith("about:");
-
-  const isExtensionPage =
-    currentUrl.includes("src/settings.html") ||
-    currentUrl.includes("src/popup.html");
-
-  // Replace tab if: new tab page, extension settings page, or user found an alias
-  if (isNewTabPage || isExtensionPage) {
-    await browserAPI.tabs.update(currentTab.id, { url: target });
+  // Reuse the tab if it's a new-tab/internal page, or if the user prefers it
+  // (only for found shortcuts). Otherwise open a new tab.
+  if (
+    currentTab &&
+    (isNewTabOrInternalPage(currentUrl) ||
+      (shortcutUrl !== undefined && options.tabBehavior === "replaceTab"))
+  ) {
+    browserAPI.tabs.update(currentTab.id, { url: target });
   } else {
-    // On regular webpage: respect user's tab behavior preference (only for found aliases)
-    if (aliasEntry && options.tabBehavior === "replaceTab") {
-      await browserAPI.tabs.update(currentTab.id, { url: target });
-    } else {
-      // Default: open in new tab
-      await browserAPI.tabs.create({ url: target });
-    }
+    browserAPI.tabs.create({ url: target });
   }
 });
 
@@ -150,7 +201,6 @@ browserAPI.runtime.onInstalled.addListener((details) => {
   if (details.reason === "install") {
     // Open the onboarding page in a new tab
     const settingsPath = browserAPI.runtime.getURL("src/settings.html");
-
-    chrome.tabs.create({ url: settingsPath });
+    browserAPI.tabs.create({ url: settingsPath });
   }
 });

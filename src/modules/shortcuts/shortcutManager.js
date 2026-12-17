@@ -27,7 +27,8 @@ export async function saveShortcut(alias, url, editingIndex = null) {
 
   // Normalize inputs
   const normalizedAlias = alias.trim().toLowerCase();
-  const normalizedUrl = url.trim().toLowerCase();
+  // URLs are case-sensitive (paths, IDs, query strings) - only trim them
+  const normalizedUrl = url.trim();
 
   // Check for duplicates (excluding the one being edited)
   const duplicateIndex = shortcuts.findIndex((item, index) => {
@@ -80,7 +81,7 @@ export async function replaceShortcut(index, alias, url) {
 
   shortcuts[index] = {
     alias: alias.trim().toLowerCase(),
-    url: url.trim().toLowerCase(),
+    url: url.trim(),
   };
 
   await setStorage({ [STORAGE_KEYS.ALIASES]: shortcuts });

@@ -4,7 +4,7 @@
   "author": "Axel Thauvin",
   "version": "1.0",
   "description": "Create custom shortcuts for your favorite sites. Jump anywhere instantly, with all data stored locally.",
-  "permissions": ["tabs", "webNavigation", "storage", "<all_urls>"],
+  "permissions": ["tabs", "storage"],
   "background": {
     "scripts": ["src/background.js"],
     "persistent": false
