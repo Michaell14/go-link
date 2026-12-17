@@ -25,6 +25,8 @@ go gmail     → https://mail.google.com
 - **Local only:** shortcuts live in your browser's local storage. No sign-in, no server, no tracking.
 - **Fast:** shortcuts are cached in memory and the extension warms up as soon as you type `go `.
 - **Autocomplete:** matching shortcuts show up as you type; exact and prefix matches come first.
+- **Quick add:** right-click a page, tab or link and choose **Create go link**, or press **Alt+Shift+G**. The form opens with the URL filled in and a suggested name selected.
+- **Auto-updates (Firefox / Zen):** signed releases update themselves.
 - **Import / export:** back up or move your shortcuts as JSON from the settings page.
 - **Works in Firefox-based browsers** (Firefox, Zen, …) and Chromium browsers (Chrome, Edge, Brave).
 
@@ -59,6 +61,8 @@ One-time setup: open `about:config` and create the boolean setting `browser.fixu
    - Or push a branch named `release/v1.2.0` (pushing a tag `v1.2.0` works too).
 4. The GitHub Action signs the add-on as **unlisted** (only people with the file can install it; it isn't listed on the add-ons site) and attaches `go-link-firefox.xpi` to the release.
 5. Download that file from the [latest release](https://github.com/Michaell14/go-link/releases/latest) and drag it into Firefox or Zen.
+
+Installed copies (v1.2.0 and later) update themselves: each release adds an entry to `updates.json`, which Firefox checks about once a day. To update right away, open `about:addons`, click the gear icon and choose **Check for Updates**.
 
 Each release needs a higher version number than the last signed one (`v1.1.1`, `v1.2.0`, …). The release version is set automatically, so you don't need to edit the manifests.
 

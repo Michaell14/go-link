@@ -5,7 +5,7 @@
   "version": "1.1.0",
   "homepage_url": "https://github.com/Michaell14/go-link",
   "description": "Create custom shortcuts for your favorite sites. Jump anywhere instantly, with all data stored locally.",
-  "permissions": ["tabs", "storage", "webRequest", "webRequestBlocking", "*://go/*"],
+  "permissions": ["tabs", "storage", "contextMenus", "webRequest", "webRequestBlocking", "*://go/*"],
   "background": {
     "scripts": ["src/background.js"],
     "persistent": false
@@ -13,6 +13,12 @@
   "browser_action": {
     "default_popup": "src/popup.html",
     "default_title": "Go Link"
+  },
+  "commands": {
+    "quick-add": {
+      "suggested_key": { "default": "Alt+Shift+G" },
+      "description": "Create a go link for the current page"
+    }
   },
   "omnibox": {
     "keyword": "go"
@@ -27,6 +33,7 @@
   "browser_specific_settings": {
     "gecko": {
       "id": "go-link@michaell14",
+      "update_url": "https://raw.githubusercontent.com/Michaell14/go-link/main/updates.json",
       "data_collection_permissions": {
         "required": ["none"]
       }

@@ -249,7 +249,78 @@ if (browserAPI.webRequest && browserAPI.webRequest.onBeforeRequest) {
   );
 }
 
+// ---------------------------------------------------------------------------
+// Quick add: right-click menu and keyboard shortcut open the create form with
+// the page (or link) URL filled in.
+// ---------------------------------------------------------------------------
+function isWebUrl(url) {
+  return typeof url === "string" && /^(https?|file|ftp):/i.test(url);
+}
+
+function openQuickAdd(url, tab) {
+  const settings = browserAPI.runtime.getURL("src/settings.html");
+  const target = isWebUrl(url)
+    ? `${settings}?url=${encodeURIComponent(url)}`
+    : `${settings}?section=list`;
+  const props = { url: target };
+  if (tab && tab.index >= 0) {
+    props.index = tab.index + 1; // open right next to the current tab
+    if (tab.windowId !== undefined) props.windowId = tab.windowId;
+  }
+  browserAPI.tabs.create(props);
+}
+
+const menus = browserAPI.menus || browserAPI.contextMenus;
+const MENU_PAGE = "go-link-add-page";
+const MENU_LINK = "go-link-add-link";
+
+function createMenus() {
+  if (!menus) return;
+  // Promise form works for both Firefox (browser.*) and Chrome MV3.
+  Promise.resolve(menus.removeAll()).then(() => {
+    const pageContexts = ["page"];
+    // Firefox also supports right-clicking a tab
+    if (isFirefox) pageContexts.push("tab");
+    menus.create({
+      id: MENU_PAGE,
+      title: "Create go link for this page",
+      contexts: pageContexts,
+      documentUrlPatterns: ["http://*/*", "https://*/*", "file:///*"],
+    });
+    menus.create({
+      id: MENU_LINK,
+      title: "Create go link for this link",
+      contexts: ["link"],
+      targetUrlPatterns: ["http://*/*", "https://*/*"],
+    });
+  });
+}
+
+if (menus) {
+  // Menus persist in Chrome but not across Firefox restarts, so create
+  // them on install/update and on browser startup.
+  browserAPI.runtime.onStartup.addListener(createMenus);
+  menus.onClicked.addListener((info, tab) => {
+    if (info.menuItemId === MENU_LINK) openQuickAdd(info.linkUrl, tab);
+    else if (info.menuItemId === MENU_PAGE) {
+      openQuickAdd(info.pageUrl || (tab && tab.url), tab);
+    }
+  });
+}
+
+if (browserAPI.commands) {
+  browserAPI.commands.onCommand.addListener(async (command) => {
+    if (command !== "quick-add") return;
+    const [tab] = await browserAPI.tabs.query({
+      active: true,
+      currentWindow: true,
+    });
+    openQuickAdd(tab && tab.url, tab);
+  });
+}
+
 browserAPI.runtime.onInstalled.addListener((details) => {
+  createMenus();
   if (details.reason === "install") {
     // Open the onboarding page in a new tab
     const settingsPath = browserAPI.runtime.getURL("src/settings.html");

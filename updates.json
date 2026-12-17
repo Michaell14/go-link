@@ -1,0 +1,13 @@
+{
+  "addons": {
+    "go-link@michaell14": {
+      "updates": [
+        {
+          "version": "1.1.0",
+          "update_link": "https://github.com/Michaell14/go-link/releases/download/v1.1.0/go-link-firefox.xpi",
+          "update_hash": "sha256:8a4650c933b5c332f0e191b66ea61190a93a39421a1934b5618e795b495367b1"
+        }
+      ]
+    }
+  }
+}

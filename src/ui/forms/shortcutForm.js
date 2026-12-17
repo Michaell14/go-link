@@ -156,7 +156,18 @@ export class ShortcutForm {
 
   prefillUrl(url) {
     this.urlInput.value = url;
+
+    // Suggest a name and select it, so the user can press Enter to accept
+    // or just start typing to replace it.
+    if (!this.aliasInput.value) {
+      const suggestion = generateShortcutName(url);
+      if (suggestion) {
+        this.aliasInput.value = suggestion;
+        this.checkForDuplicate();
+      }
+    }
     this.aliasInput.focus();
+    this.aliasInput.select();
   }
 
   prefillAlias(alias) {

@@ -35,7 +35,7 @@ jobs:
         run: node build.js all
 
       - name: Lint Firefox extension
-        run: npx --yes web-ext@8 lint --source-dir dist-firefox
+        run: npx --yes web-ext@8 lint --self-hosted --source-dir dist-firefox
 
       - name: Determine release version
         id: release
@@ -160,3 +160,20 @@ jobs:
           generate_release_notes: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Publish update manifest
+        # Lets installed copies auto-update. Commits updates.json to main;
+        # pushes made with GITHUB_TOKEN don't start another workflow run.
+        if: steps.release.outputs.version != ''
+        env:
+          VERSION: ${{ steps.release.outputs.version }}
+        run: |
+          cp go-link-firefox.xpi "$RUNNER_TEMP/signed.xpi"
+          git fetch --depth=1 origin main
+          git checkout -B update-manifest origin/main
+          node scripts/update-updates-json.js "$VERSION" "$RUNNER_TEMP/signed.xpi" "$GITHUB_REPOSITORY"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898729+github-actions[bot]@users.noreply.github.com"
+          git add updates.json
+          git commit -m "Publish v$VERSION in updates.json" || exit 0
+          git push origin HEAD:main
