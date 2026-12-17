@@ -24,7 +24,7 @@ export async function exportShortcuts() {
   const url = URL.createObjectURL(dataBlob);
   const link = document.createElement("a");
   link.href = url;
-  link.download = `gogo-shortcuts-${
+  link.download = `go-link-shortcuts-${
     new Date().toISOString().split("T")[0]
   }.json`;
   document.body.appendChild(link);

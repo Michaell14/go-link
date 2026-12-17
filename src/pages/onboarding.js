@@ -109,7 +109,7 @@ export function finishOnboarding(askedAlias = null) {
       );
     } else {
       // No shortcuts selected, show different message
-      showToast("Welcome to GoGo! Create your first shortcut to get started.");
+      showToast("Welcome to Go Link! Create your first shortcut to get started.");
     }
 
     // Mark onboarding as completed

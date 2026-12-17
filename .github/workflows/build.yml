@@ -38,14 +38,14 @@ jobs:
       - name: Create Chrome zip
         run: |
           cd dist-chrome
-          zip -r ../gogo-chrome.zip .
+          zip -r ../go-link-chrome.zip .
           cd ..
 
       - name: Create Firefox zip
         run: |
           cd dist-firefox
           # An XPI is just a ZIP with an .xpi extension
-          zip -r -X ../gogo-firefox.xpi .
+          zip -r -X ../go-link-firefox.xpi .
           cd ..
 
       - name: Install web-ext
@@ -69,40 +69,40 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/')
         run: |
           if [ -f signed/*.xpi ]; then
-            mv signed/*.xpi gogo-firefox.xpi
+            mv signed/*.xpi go-link-firefox.xpi
           fi
 
       - name: Upload Chrome extension
         uses: actions/upload-artifact@v4
         with:
           name: chrome-extension
-          path: gogo-chrome.zip
+          path: go-link-chrome.zip
 
       - name: Upload Firefox extension (unsigned)
         uses: actions/upload-artifact@v4
         with:
           name: firefox-extension-unsigned
-          path: gogo-firefox.xpi
+          path: go-link-firefox.xpi
 
       - name: Upload signed Firefox extension
         if: startsWith(github.ref, 'refs/tags/')
         uses: actions/upload-artifact@v4
         with:
           name: firefox-extension-signed
-          path: gogo-firefox.xpi
+          path: go-link-firefox.xpi
 
       - name: Create Release
         if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v1
         with:
           files: |
-            gogo-chrome.zip
-            gogo-firefox.xpi
+            go-link-chrome.zip
+            go-link-firefox.xpi
           body: |
             ## 📦 Installation Instructions
 
             ### Chrome/Edge/Brave
-            1. Download `gogo-chrome.zip`
+            1. Download `go-link-chrome.zip`
             2. Extract the ZIP file
             3. Open `chrome://extensions/` (or `edge://extensions/`)
             4. Enable **Developer mode**
@@ -110,7 +110,7 @@ jobs:
             6. Select the extracted folder
 
             ### Firefox
-            1. Download `gogo-firefox.xpi`
+            1. Download `go-link-firefox.xpi`
             2. Simply **drag and drop** the file into Firefox
             3. Confirm the installation prompt
 
