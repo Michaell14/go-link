@@ -1,4 +1,7 @@
 {
+  "name": {
+    "en-US": "Shortlinks – Local go/ Links"
+  },
   "slug": "shortlinks",
   "categories": [
     "search-tools",
