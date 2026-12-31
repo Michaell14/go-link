@@ -11,6 +11,7 @@ import {
 } from "../../modules/shortcuts/shortcutManager.js";
 import { generateShortcutName } from "../../modules/shortcuts/shortcutGenerator.js";
 import { showToast } from "../components/toast.js";
+import { splitUrls, isValidUrl } from "../../utils/url.js";
 
 export class ShortcutForm {
   constructor() {
@@ -40,6 +41,9 @@ export class ShortcutForm {
       );
     }
 
+    // Grow the URL box to fit one URL per line
+    this.urlInput.addEventListener("input", () => this.resizeUrlInput());
+
     // Leave edit mode without saving
     this.cancelEditBtn?.addEventListener("click", () => this.reset());
 
@@ -51,7 +55,36 @@ export class ShortcutForm {
     e.preventDefault();
 
     const alias = this.aliasInput.value.trim().toLowerCase();
-    const url = this.urlInput.value.trim();
+    // One URL per line; a line with spaces in it isn't a URL
+    const urls = this.urlInput.value
+      .split("\n")
+      .map((line) => line.trim())
+      .filter(Boolean);
+    // Accept full URLs with any scheme, or bare domains like "youtube.com"
+    const looksValid = (u) => {
+      if (/\s/.test(u)) return false;
+      if (/^[a-z][a-z0-9+.-]*:\/\//i.test(u) || /^(about|mailto|data):/i.test(u)) {
+        try {
+          new URL(u);
+          return true;
+        } catch {
+          return false;
+        }
+      }
+      if (!isValidUrl(u)) return false;
+      const host = new URL("https://" + u).hostname;
+      return host.includes(".") || host === "localhost";
+    };
+    const invalid = urls.find((u) => !looksValid(u));
+    if (urls.length === 0 || invalid) {
+      showToast(
+        invalid ? `"${invalid}" doesn't look like a URL` : "Please enter a URL",
+        "info"
+      );
+      this.urlInput.focus();
+      return;
+    }
+    const url = urls.join("\n");
 
     // Check if in replace mode
     if (this.submitBtn.classList.contains("replace-mode")) {
@@ -94,7 +127,7 @@ export class ShortcutForm {
   }
 
   async handleAutoSuggest() {
-    const url = this.urlInput.value.trim();
+    const url = splitUrls(this.urlInput.value)[0] || "";
 
     if (!url) {
       showToast("Please enter a URL first", "info");
@@ -153,6 +186,7 @@ export class ShortcutForm {
     if (shortcut) {
       this.aliasInput.value = shortcut.alias;
       this.urlInput.value = shortcut.url;
+      this.resizeUrlInput();
       this.editingIndex = index;
       this.submitBtn.textContent = "Update Shortcut";
       if (this.formTitle) this.formTitle.textContent = "Edit shortcut";
@@ -161,11 +195,17 @@ export class ShortcutForm {
     }
   }
 
+  resizeUrlInput() {
+    const lines = this.urlInput.value.split("\n").length;
+    this.urlInput.rows = Math.min(Math.max(lines, 1), 8);
+  }
+
   prefillUrl(url) {
     this.urlInput.value = url;
 
     // Suggest a name and select it, so the user can press Enter to accept
     // or just start typing to replace it.
+    this.resizeUrlInput();
     if (!this.aliasInput.value) {
       const suggestion = generateShortcutName(url);
       if (suggestion) {
@@ -188,6 +228,7 @@ export class ShortcutForm {
     this.submitBtn.disabled = false;
     if (this.formTitle) this.formTitle.textContent = "New shortcut";
     if (this.cancelEditBtn) this.cancelEditBtn.hidden = true;
+    this.resizeUrlInput();
     this.submitBtn.classList.remove("replace-mode");
     this.hideDuplicateWarning();
   }

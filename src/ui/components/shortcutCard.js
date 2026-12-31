@@ -1,3 +1,6 @@
+import { browserAPI } from "../../core/browserAPI.js";
+import { splitUrls } from "../../utils/url.js";
+
 /**
  * Shortcut Card Component
  * Creates and manages shortcut list items
@@ -109,16 +112,26 @@ export function createShortcutCard(shortcut, index, onEdit, onDelete) {
   const aliasInfo = document.createElement("div");
   aliasInfo.className = "alias-info";
 
+  const urls = splitUrls(url);
+
   const aliasName = document.createElement("div");
   aliasName.className = "alias-name";
   aliasName.textContent = alias;
-
-  const aliasTarget = document.createElement("div");
-  aliasTarget.className = "alias-target";
-  aliasTarget.textContent = url;
-
+  if (urls.length > 1) {
+    const count = document.createElement("span");
+    count.className = "tab-count";
+    count.textContent = `${urls.length} tabs`;
+    aliasName.appendChild(count);
+  }
   aliasInfo.appendChild(aliasName);
-  aliasInfo.appendChild(aliasTarget);
+
+  // One line per URL
+  urls.forEach((u) => {
+    const aliasTarget = document.createElement("div");
+    aliasTarget.className = "alias-target";
+    aliasTarget.textContent = u;
+    aliasInfo.appendChild(aliasTarget);
+  });
 
   // Create alias actions section
   const aliasActions = document.createElement("div");
@@ -158,7 +171,11 @@ export function createShortcutCard(shortcut, index, onEdit, onDelete) {
   // Add click event to open URL
   aliasItem.addEventListener("click", (e) => {
     if (!e.target.closest(".alias-actions")) {
-      window.open(url, "_blank");
+      // Open every URL of the shortcut (first one in front)
+      urls.forEach((u, i) => {
+        const href = /^[a-z][a-z0-9+.-]*:(?!\d)/i.test(u) ? u : "https://" + u;
+        browserAPI.tabs.create({ url: href, active: i === 0 });
+      });
     }
   });
 

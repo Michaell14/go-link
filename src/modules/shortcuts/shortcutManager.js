@@ -5,6 +5,13 @@
 
 import { getStorage, setStorage } from "../../core/storage.js";
 import { STORAGE_KEYS } from "../../core/constants.js";
+import { splitUrls } from "../../utils/url.js";
+
+// URLs are case-sensitive (paths, IDs, query strings) - only trim them.
+// Several URLs are stored one per line.
+function normalizeUrls(url) {
+  return splitUrls(url).join("\n");
+}
 
 /**
  * Get all shortcuts
@@ -27,8 +34,7 @@ export async function saveShortcut(alias, url, editingIndex = null) {
 
   // Normalize inputs
   const normalizedAlias = alias.trim().toLowerCase();
-  // URLs are case-sensitive (paths, IDs, query strings) - only trim them
-  const normalizedUrl = url.trim();
+  const normalizedUrl = normalizeUrls(url);
 
   // Check for duplicates (excluding the one being edited)
   const duplicateIndex = shortcuts.findIndex((item, index) => {
@@ -81,7 +87,7 @@ export async function replaceShortcut(index, alias, url) {
 
   shortcuts[index] = {
     alias: alias.trim().toLowerCase(),
-    url: url.trim(),
+    url: normalizeUrls(url),
   };
 
   await setStorage({ [STORAGE_KEYS.ALIASES]: shortcuts });

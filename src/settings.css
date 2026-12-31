@@ -295,6 +295,7 @@ body {
   color: #991b1b;
   padding-left: 24px;
   word-break: break-all;
+  white-space: pre-line;
   opacity: 0.9;
 }
 
@@ -319,7 +320,32 @@ body {
 .input-with-button {
   display: flex;
   gap: 8px;
-  align-items: center;
+  align-items: flex-start;
+}
+
+.url-input {
+  resize: none;
+  overflow-y: auto;
+  line-height: 1.4;
+  white-space: pre;
+}
+
+.form-hint {
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.tab-count {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 1px 6px;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--text-secondary);
+  border: 1px solid var(--border-color);
+  border-radius: 999px;
+  vertical-align: middle;
 }
 
 .input-with-button .form-input {
@@ -497,6 +523,10 @@ body {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.alias-target + .alias-target {
+  margin-top: 2px;
 }
 
 .alias-actions {

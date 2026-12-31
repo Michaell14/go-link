@@ -4,6 +4,16 @@
  */
 
 /**
+ * Split a shortcut's URL field into its URLs. A shortcut can hold several
+ * URLs separated by whitespace (one per line in the form) to open them all.
+ * @param {string} value
+ * @returns {string[]}
+ */
+export function splitUrls(value) {
+  return String(value || "").split(/\s+/).filter(Boolean);
+}
+
+/**
  * Normalize a URL by adding protocol if missing
  * @param {string} url
  * @returns {string}

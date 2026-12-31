@@ -46,10 +46,37 @@ storage.onChanged.addListener((changes, area) => {
 // Start loading as soon as the background page wakes up.
 loadCache();
 
+// A shortcut can hold several URLs separated by whitespace (one per line in
+// the form); "go school" then opens all of them.
+function splitUrls(value) {
+  return String(value || "").split(/\s+/).filter(Boolean);
+}
+
+// Text shown for a shortcut in the address bar dropdown.
+function describeTarget(url) {
+  const urls = splitUrls(url);
+  return urls.length > 1 ? `${urls.length} tabs: ${urls.join(", ")}` : url;
+}
+
+// Open extra URLs of a group as background tabs right after `openerTab`,
+// in the order they were saved.
+async function openRestInBackground(urls, openerTab) {
+  let index = openerTab && openerTab.index >= 0 ? openerTab.index : undefined;
+  for (const url of urls) {
+    const props = { url, active: false };
+    if (index !== undefined) {
+      props.index = ++index;
+      props.windowId = openerTab.windowId;
+    }
+    await browserAPI.tabs.create(props);
+  }
+}
+
 // Make sure URLs open as web pages even if saved without a scheme
 // (e.g. "youtube.com" would otherwise resolve relative to the extension).
 function toNavigableUrl(url) {
-  return /^[a-z][a-z0-9+.-]*:/i.test(url) ? url : "https://" + url;
+  // "localhost:3000" has a port, not a scheme
+  return /^[a-z][a-z0-9+.-]*:(?!\d)/i.test(url) ? url : "https://" + url;
 }
 
 // ---------------------------------------------------------------------------
@@ -113,9 +140,9 @@ browserAPI.omnibox.onInputChanged.addListener(async (text, suggest) => {
   const firstMatch = matches[0];
   browserAPI.omnibox.setDefaultSuggestion({
     description: isFirefox
-      ? `${firstMatch.alias} → ${firstMatch.url}`
+      ? `${firstMatch.alias} → ${describeTarget(firstMatch.url)}`
       : `<match>${escapeXml(firstMatch.alias)}</match> → <url>${escapeXml(
-          firstMatch.url
+          describeTarget(firstMatch.url)
         )}</url>`,
   });
 
@@ -124,9 +151,9 @@ browserAPI.omnibox.onInputChanged.addListener(async (text, suggest) => {
     matches.slice(1).map((item) => ({
       content: item.alias,
       description: isFirefox
-        ? `${item.alias} → ${item.url}`
+        ? `${item.alias} → ${describeTarget(item.url)}`
         : `<match>${escapeXml(item.alias)}</match> → <dim>${escapeXml(
-            item.url
+            describeTarget(item.url)
           )}</dim>`,
     }))
   );
@@ -165,19 +192,23 @@ browserAPI.omnibox.onInputEntered.addListener(async (text, disposition) => {
   ]);
 
   const shortcutUrl = shortcutMap.get(query);
-  const target =
+  const targets =
     shortcutUrl !== undefined
-      ? toNavigableUrl(shortcutUrl)
-      : browserAPI.runtime.getURL(
-          `src/settings.html?create=${encodeURIComponent(query)}`
-        );
+      ? splitUrls(shortcutUrl).map(toNavigableUrl)
+      : [
+          browserAPI.runtime.getURL(
+            `src/settings.html?create=${encodeURIComponent(query)}`
+          ),
+        ];
+  const [target, ...rest] = targets;
 
   // Alt/Cmd+Enter etc. explicitly ask for a new tab.
   if (disposition === "newForegroundTab" || disposition === "newBackgroundTab") {
-    browserAPI.tabs.create({
+    const first = await browserAPI.tabs.create({
       url: target,
       active: disposition === "newForegroundTab",
     });
+    await openRestInBackground(rest, first);
     return;
   }
 
@@ -192,8 +223,10 @@ browserAPI.omnibox.onInputEntered.addListener(async (text, disposition) => {
       (shortcutUrl !== undefined && options.tabBehavior === "replaceTab"))
   ) {
     browserAPI.tabs.update(currentTab.id, { url: target });
+    await openRestInBackground(rest, currentTab);
   } else {
-    browserAPI.tabs.create({ url: target });
+    const first = await browserAPI.tabs.create({ url: target });
+    await openRestInBackground(rest, first);
   }
 });
 
@@ -211,25 +244,37 @@ function resolveGoUrl(requestUrl) {
   const { pathname, search, hash } = new URL(requestUrl);
   const [rawAlias = "", ...rest] = pathname.replace(/^\/+/, "").split("/");
   const alias = decodeURIComponent(rawAlias).toLowerCase();
-  if (!alias) return { alias: "", url: null };
+  if (!alias) return { alias: "", urls: [] };
 
   const base = shortcutMap.get(alias);
-  if (base === undefined) return { alias, url: null };
+  if (base === undefined) return { alias, urls: [] };
 
-  let url = toNavigableUrl(base);
   const extra = rest.join("/");
-  if (extra) url = url.replace(/\/+$/, "") + "/" + extra;
-  if (search) url += (url.includes("?") ? "&" : "?") + search.slice(1);
-  if (hash) url += hash;
-  return { alias, url };
+  const urls = splitUrls(base).map((u) => {
+    let url = toNavigableUrl(u);
+    if (extra) url = url.replace(/\/+$/, "") + "/" + extra;
+    if (search) url += (url.includes("?") ? "&" : "?") + search.slice(1);
+    if (hash) url += hash;
+    return url;
+  });
+  return { alias, urls };
 }
 
 if (browserAPI.webRequest && browserAPI.webRequest.onBeforeRequest) {
   browserAPI.webRequest.onBeforeRequest.addListener(
     async (details) => {
       await loadCache();
-      const { alias, url } = resolveGoUrl(details.url);
-      if (url) return { redirectUrl: url };
+      const { alias, urls } = resolveGoUrl(details.url);
+      if (urls.length) {
+        // A group opens its other URLs as tabs next to this one.
+        if (urls.length > 1 && details.tabId >= 0) {
+          browserAPI.tabs
+            .get(details.tabId)
+            .then((tab) => openRestInBackground(urls.slice(1), tab))
+            .catch(() => openRestInBackground(urls.slice(1)));
+        }
+        return { redirectUrl: urls[0] };
+      }
 
       // Unknown alias (or bare "go/"): open the settings page instead.
       // Extension pages can't be a redirect target without exposing them

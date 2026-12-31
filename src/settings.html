@@ -169,13 +169,15 @@
             <div class="form-group">
               <label class="form-label" for="alias-url">Target URL</label>
               <div class="input-with-button">
-                <input
-                  type="url"
+                <textarea
                   id="alias-url"
-                  class="form-input"
+                  class="form-input url-input"
                   placeholder="https://example.com"
+                  rows="1"
+                  spellcheck="false"
+                  autocomplete="off"
                   required
-                />
+                ></textarea>
                 <button
                   type="button"
                   id="auto-suggest-btn"
@@ -215,6 +217,9 @@
                   </svg>
                 </button>
               </div>
+              <p class="form-hint">
+                Add several URLs, one per line, to open them all at once.
+              </p>
             </div>
             <div class="form-group">
               <label class="form-label" for="alias-name">Shortcut Name</label>
@@ -761,6 +766,10 @@
                 You can also click on the extension icon, press
                 <code>Alt+Shift+G</code>, or right-click a page or link and
                 choose "Create shortlink" to add it as a shortcut.
+                <br />
+                Put several URLs on separate lines to open them all at once,
+                e.g. <code>school</code> → your class site, email and
+                schedule.
               </p>
             </div>
           </div>

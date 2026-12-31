@@ -25,6 +25,7 @@ go gmail     → https://mail.google.com
 - **Local only:** shortcuts live in your browser's local storage. No sign-in, no server, no tracking.
 - **Fast:** shortcuts are cached in memory and the extension warms up as soon as you type `go `.
 - **Autocomplete:** matching shortcuts show up as you type; exact and prefix matches come first.
+- **Open several tabs at once:** put multiple URLs in one shortcut (one per line) and `go school` opens them all.
 - **Quick add:** right-click a page, tab or link and choose **Create shortlink**, or press **Alt+Shift+G**. The form opens with the URL filled in and a suggested name selected.
 - **Import / export:** back up or move your shortcuts as JSON from the settings page.
 - **Works in Firefox-based browsers** (Firefox, Zen, …) and Chromium browsers (Chrome, Edge, Brave).
