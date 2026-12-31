@@ -21,6 +21,8 @@ export class ShortcutForm {
     this.duplicateWarning = document.getElementById("duplicate-warning");
     this.duplicateUrl = document.getElementById("duplicate-url");
     this.autoSuggestBtn = document.getElementById("auto-suggest-btn");
+    this.formTitle = document.getElementById("form-title");
+    this.cancelEditBtn = document.getElementById("cancel-edit-btn");
 
     this.editingIndex = null;
 
@@ -37,6 +39,9 @@ export class ShortcutForm {
         this.handleAutoSuggest()
       );
     }
+
+    // Leave edit mode without saving
+    this.cancelEditBtn?.addEventListener("click", () => this.reset());
 
     // Setup duplicate detection
     this.aliasInput.addEventListener("input", () => this.checkForDuplicate());
@@ -150,6 +155,8 @@ export class ShortcutForm {
       this.urlInput.value = shortcut.url;
       this.editingIndex = index;
       this.submitBtn.textContent = "Update Shortcut";
+      if (this.formTitle) this.formTitle.textContent = "Edit shortcut";
+      if (this.cancelEditBtn) this.cancelEditBtn.hidden = false;
       await this.checkForDuplicate();
     }
   }
@@ -179,6 +186,8 @@ export class ShortcutForm {
     this.editingIndex = null;
     this.submitBtn.textContent = "Create Shortcut";
     this.submitBtn.disabled = false;
+    if (this.formTitle) this.formTitle.textContent = "New shortcut";
+    if (this.cancelEditBtn) this.cancelEditBtn.hidden = true;
     this.submitBtn.classList.remove("replace-mode");
     this.hideDuplicateWarning();
   }

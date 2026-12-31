@@ -123,7 +123,7 @@ export function finishOnboarding(askedAlias = null) {
 
       if (foundAlias) {
         // Navigate to aliases list
-        document.querySelector('.nav-item[data-section="list"]').click();
+        document.querySelector('.nav-item[data-section="shortcuts"]').click();
 
         // Open the created alias page
         const targetUrl = foundAlias.url;
@@ -131,7 +131,8 @@ export function finishOnboarding(askedAlias = null) {
       }
     } else if (selectedShortcuts.length === 0) {
       // If no shortcuts selected, go to create section
-      document.querySelector('.nav-item[data-section="create"]').click();
+      document.querySelector('.nav-item[data-section="shortcuts"]').click();
+      document.getElementById("alias-url")?.focus();
     }
   });
 }

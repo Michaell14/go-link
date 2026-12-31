@@ -91,8 +91,13 @@ async function init() {
  * Handle editing a shortcut
  */
 function handleEdit(index) {
-  navigation.navigateTo("create");
+  navigation.navigateTo("shortcuts");
   shortcutForm.loadForEdit(index);
+  // The form sits above the list: bring it into view for editing
+  document
+    .getElementById("alias-form")
+    .scrollIntoView({ behavior: "smooth", block: "center" });
+  document.getElementById("alias-url").focus({ preventScroll: true });
 }
 
 /**

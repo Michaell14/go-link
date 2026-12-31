@@ -20,7 +20,8 @@ export class Navigation {
   }
 
   navigateTo(sectionId) {
-    console.log(`Navigating to section: ${sectionId}`);
+    // "create" and "list" used to be separate tabs; both now live in "shortcuts"
+    if (sectionId === "create" || sectionId === "list") sectionId = "shortcuts";
 
     // Update active nav item
     this.navItems.forEach((nav) => nav.classList.remove("active"));

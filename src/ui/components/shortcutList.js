@@ -28,7 +28,7 @@ export class ShortcutList {
       const isSearching = searchInput && searchInput.value.trim() !== "";
 
       const emptyState = createEmptyState(isSearching, () => {
-        document.querySelector('.nav-item[data-section="create"]')?.click();
+        document.getElementById("alias-url")?.focus();
       });
 
       this.listElement.appendChild(emptyState);

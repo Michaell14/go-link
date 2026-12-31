@@ -148,8 +148,7 @@
     <nav class="nav">
       <div class="nav-content">
         <ul class="nav-items">
-          <li class="nav-item active" data-section="create">Create New</li>
-          <li class="nav-item" data-section="list">List Shortcuts</li>
+          <li class="nav-item active" data-section="shortcuts">Shortcuts</li>
           <li class="nav-item" data-section="options">Options</li>
           <li class="nav-item" data-section="help">Help</li>
         </ul>
@@ -157,14 +156,15 @@
     </nav>
 
     <div class="container">
-      <!-- Section 1: Create New Shortcut -->
-      <section id="create" class="section active">
-        <h1 class="section-title">Create Shortcut</h1>
+      <!-- Section 1: Shortcuts (create + list) -->
+      <section id="shortcuts" class="section active">
+        <h1 class="section-title">Your Shortcuts</h1>
         <p class="section-subtitle">
-          Add a new shortcut to your favorite destinations
+          Add a new shortcut or manage the ones you have
         </p>
 
         <div class="form-container">
+          <h2 class="subsection-title" id="form-title">New shortcut</h2>
           <form id="alias-form">
             <div class="form-group">
               <label class="form-label" for="alias-url">Target URL</label>
@@ -256,16 +256,19 @@
             <button type="submit" class="btn-primary" id="submit-btn">
               Create Shortcut
             </button>
+            <button
+              type="button"
+              class="btn-cancel-edit"
+              id="cancel-edit-btn"
+              hidden
+            >
+              Cancel editing
+            </button>
           </form>
         </div>
-      </section>
-
-      <!-- Section 2: List Shortcuts -->
-      <section id="list" class="section">
-        <h1 class="section-title">Your Shortcuts</h1>
-        <p class="section-subtitle">Manage all your shortcuts in one place</p>
 
         <div class="list-container">
+          <h2 class="subsection-title">Saved shortcuts</h2>
           <!-- Search Bar -->
           <div class="search-container">
             <input
@@ -752,7 +755,7 @@
             <div class="help-content">
               <h3>Create a shortcut</h3>
               <p>
-                Go to "Create New" and add a shortcut like <code>gmail</code> →
+                In the "Shortcuts" tab, add a shortcut like <code>gmail</code> →
                 <code>https://mail.google.com</code>
                 <br />
                 You can also click on the extension icon, press
